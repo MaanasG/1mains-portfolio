@@ -1,49 +1,166 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import SamplePlayer from "./components/SamplePlayer";
 import DATA from "./portfolio-data.json";
+import CREDITS from "./data/credits.json";
 import SAMPLES from "virtual:samples";
 import BEATS from "virtual:beats";
 import REELS from "virtual:reels";
 import { startSmoothScroll } from "./smoothScroll";
 
-function fmtStreams(n) {
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + "M";
-  if (n >= 1_000) return (n / 1_000).toFixed(1) + "K";
-  return n.toString();
-}
+const streamTotal = CREDITS.streams?.total || DATA.streamCount;
+const streamsLabel = streamTotal.toLocaleString("en-US");
+const musoProfile = CREDITS.source?.profileId ? `https://muso.ai/profile/${CREDITS.source.profileId}` : null;
 
 const geniusProfile = DATA.socials.find(s => /genius/i.test(s.name));
-const moreProduction = geniusProfile?.url
-  ? { id: "more", more: true, url: geniusProfile.url }
-  : null;
-const productionItems = moreProduction ? [...DATA.productions, moreProduction] : DATA.productions;
+
+const SHELF_SIZE = 12;
+const LIST_START = 12;
+const LIST_STEP = 24;
+
+const spotifyId = url => url?.match(/track\/([A-Za-z0-9]+)/)?.[1] || null;
+const songKey = (title, artist) => `${title}|${artist}`.toLowerCase().replace(/[’']/g, "");
+const coverUrl = url => url?.replace("ab67616d0000b273", "ab67616d00001e02") || null;
+
+function roleLabel(role) {
+  const roles = (role || "").split(" · ").filter(Boolean);
+  const main = roles.find(r => r === "Producer") || roles.find(r => /producer|remixer/i.test(r)) || roles[0];
+  return main ? main.toLowerCase() : "";
+}
+
+const creditTracks = (CREDITS.tracks || []).map((track, index) => ({
+  id: track.links?.muso || track.links?.spotify || `credit-${index}`,
+  spotify: spotifyId(track.links?.spotify),
+  title: track.song,
+  artist: track.artist,
+  album: track.album,
+  role: roleLabel(track.role),
+  year: track.year,
+  streams: track.streams ?? null,
+  cover: coverUrl(track.cover),
+  url: track.links?.spotify || track.links?.appleMusic || track.links?.youtube || track.links?.muso,
+}));
+
+const creditsBySpotify = new Map(creditTracks.filter(t => t.spotify).map(t => [t.spotify, t]));
+const creditsBySong = new Map();
+for (const track of creditTracks) {
+  const key = songKey(track.title, track.artist);
+  if (!creditsBySong.has(key)) creditsBySong.set(key, track);
+}
+
+const featured = DATA.productions.map(prod => {
+  const spotify = spotifyId(prod.url);
+  const match = creditsBySpotify.get(spotify);
+  const fallback = creditsBySong.get(songKey(prod.title, prod.artist));
+  return {
+    ...prod,
+    spotify,
+    album: match?.album || fallback?.album,
+    role: match?.role || fallback?.role || "",
+    cover: prod.cover || match?.cover,
+  };
+});
+
+const featuredIds = new Set(featured.map(p => p.spotify).filter(Boolean));
+const featuredSongs = new Set(featured.map(p => songKey(p.title, p.artist)));
+const catalogTracks = creditTracks
+  .filter(t => t.url && !featuredIds.has(t.spotify) && !featuredSongs.has(songKey(t.title, t.artist)))
+  .sort((a, b) => (b.streams ?? -1) - (a.streams ?? -1));
+
+const compactStreams = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const trackStreams = track => (track.streams > 0 ? `${compactStreams.format(track.streams)} streams` : "");
+const shelfFill = catalogTracks.filter(t => t.cover).slice(0, Math.max(0, SHELF_SIZE - featured.length));
+const productionItems = [...featured, ...shelfFill];
+const listTracks = catalogTracks.filter(t => !shelfFill.includes(t));
+
+const metaLine = track => [track.role, track.year].filter(Boolean).join(" · ");
+const trackLabel = track => [track.title, track.artist, track.album !== track.title && track.album, metaLine(track), trackStreams(track)].filter(Boolean).join(", ");
+
+function Cover({ src }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return null;
+  return <img src={src} alt="" decoding="async" loading="lazy" onError={() => setFailed(true)} />;
+}
 
 function Productions() {
+  const [shown, setShown] = useState(LIST_START);
+  const listRef = useRef(null);
+  const visible = listTracks.slice(0, shown);
+  const remaining = listTracks.length - visible.length;
+
+  const collapse = () => {
+    setShown(LIST_START);
+    requestAnimationFrame(() => listRef.current?.scrollIntoView({ block: "start" }));
+  };
+
   return (
-    <div className="prod-shelf">
-      {productionItems.map(prod => (
-        <a
-          key={prod.id}
-          className={`prod-card${prod.more ? " is-more" : ""}`}
-          href={prod.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={prod.more ? "More productions on Genius" : `${prod.artist}, ${prod.title}`}
-        >
-          <span className="prod-card-art">
-            {prod.more ? (
-              <span className="prod-card-more">and more</span>
-            ) : (
-              <img src={prod.cover} alt="" decoding="async" loading="lazy" />
+    <>
+      <h2 className="prod-heading" id="prod-standouts">standouts + notable</h2>
+      <div className="prod-shelf" role="group" aria-labelledby="prod-standouts">
+        {productionItems.map(prod => (
+          <a
+            key={prod.id}
+            className="prod-card"
+            href={prod.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={trackLabel(prod)}
+          >
+            <span className="prod-card-art">
+              <Cover src={prod.cover} />
+            </span>
+            <span className="prod-card-copy">
+              <span className="prod-card-title">{prod.title}</span>
+              <span className="prod-card-artist">{prod.artist}</span>
+              {metaLine(prod) && <span className="prod-card-meta">{metaLine(prod)}</span>}
+            </span>
+          </a>
+        ))}
+      </div>
+
+      {listTracks.length > 0 && (
+        <div className="prod-more" ref={listRef}>
+          <div className="prod-heading-row">
+            <h2 className="prod-heading" id="prod-catalog">more credits <span>{listTracks.length}</span></h2>
+            <p className="prod-sort">sorted by streams</p>
+          </div>
+          <ul className="prod-list" id="prod-list" aria-labelledby="prod-catalog">
+            {visible.map(track => (
+              <li key={track.id}>
+                <a className="prod-row" href={track.url} target="_blank" rel="noopener noreferrer" aria-label={trackLabel(track)}>
+                  <span className="prod-row-art">
+                    <Cover src={track.cover} />
+                  </span>
+                  <span className="prod-card-copy">
+                    <span className="prod-card-title">{track.title}</span>
+                    <span className="prod-card-artist">
+                      {track.artist}
+                      {track.album && track.album.toLowerCase() !== track.title.toLowerCase() && (
+                        <span className="prod-row-album"> · {track.album}</span>
+                      )}
+                    </span>
+                  </span>
+                  <span className="prod-row-meta">
+                    {trackStreams(track) && <span className="prod-row-streams">{trackStreams(track)}</span>}
+                    {metaLine(track) && <span>{metaLine(track)}</span>}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <div className="prod-actions">
+            {remaining > 0 && (
+              <button type="button" aria-controls="prod-list" onClick={() => setShown(n => n + LIST_STEP)}>
+                show more <span>({remaining})</span>
+              </button>
             )}
-          </span>
-          <span className="prod-card-copy">
-            <span className="prod-card-title">{prod.more ? "and more" : prod.title}</span>
-            <span className="prod-card-artist">{prod.more ? "genius" : prod.artist}</span>
-          </span>
-        </a>
-      ))}
-    </div>
+            {shown > LIST_START && (
+              <button type="button" aria-controls="prod-list" onClick={collapse}>show less</button>
+            )}
+            <a href="/credits">full credits →</a>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -353,7 +470,6 @@ export default function Portfolio() {
     };
   }, []);
 
-  const streamsLabel = fmtStreams(DATA.streamCount);
 
   useLayoutEffect(() => {
     const root = switchRef.current;
@@ -438,9 +554,22 @@ export default function Portfolio() {
 
         <section className="band work-band" id="work">
           <div className="work-layout reveal">
+            <p className="band-kicker">productions</p>
             <div className="work-head">
-              <p className="band-kicker">productions</p>
-              <p className="streams-quiet">{streamsLabel} streams</p>
+              <p className="streams-total">
+                <span className="streams-number">{streamsLabel}</span>
+                <span className="streams-unit">total streams across {CREDITS.source?.creditCount || creditTracks.length} credits</span>
+              </p>
+              {musoProfile && (
+                <div className="muso-source">
+                  <a className="muso-live" href={musoProfile} target="_blank" rel="noopener noreferrer">
+                    <span className="muso-dot" aria-hidden="true" />
+                    live via muso
+                  </a>
+                  <p>credits, track info + stream counts pulled live from muso.ai</p>
+                  {CREDITS.streams?.asOf && <p className="muso-updated">updated {CREDITS.streams.asOf.toLowerCase()}</p>}
+                </div>
+              )}
             </div>
             <Productions />
           </div>
@@ -467,7 +596,7 @@ export default function Portfolio() {
           </div>
           <p className="band-kicker">about</p>
           <div className="about-layout">
-            <a className="about-photo-link" href="https://www.maanasgopi.com" target="_blank" rel="noopener noreferrer" aria-label="Maanas Gopi">
+            <a className="about-photo-link" href="https://www.maanasgopi.com" target="_blank" rel="noopener noreferrer" aria-label="Maanas Gopi tech and professional portfolio">
               <img className="about-photo" src={DATA.about.image} alt="" decoding="async" loading="lazy" />
             </a>
             <div className="about-copy">
@@ -481,7 +610,10 @@ export default function Portfolio() {
                   ) : text}
                 </p>
               ))}
-              <a className="about-genius" href={geniusProfile?.url || "https://genius.com/artists/1mains"} target="_blank" rel="noopener noreferrer">Genius →</a>
+              <p className="about-links">
+                <a className="about-genius" href={geniusProfile?.url || "https://genius.com/artists/1mains"} target="_blank" rel="noopener noreferrer">Genius →</a>
+                <a className="about-site" href="https://www.maanasgopi.com" target="_blank" rel="noopener noreferrer">tech + professional portfolio · maanasgopi.com</a>
+              </p>
             </div>
           </div>
         </section>

@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { syncMuso } from "./scripts/sync-muso.mjs";
 
 const SITE = "https://www.mains.live";
 const CSS_PATH = path.resolve("src/credits.css");
@@ -146,7 +147,7 @@ function renderCredits(data) {
   const body = `
     <p class="kicker">1mains</p>
     <h1>Credits</h1>
-    <p class="streams">${esc(data.streams.label)} · as of ${esc(data.streams.asOf)}</p>
+    <p class="streams">${data.tracks?.length ? `${esc(data.tracks.length)} credits · ` : ""}${esc(data.streams.label)} · as of ${esc(data.streams.asOf)}${data.source?.provider === "muso" && data.source.profileId ? ` · live via ${link(`https://muso.ai/profile/${data.source.profileId}`, "muso")}` : ""}</p>
     <ul class="credits">
       ${data.tracks.map(trackItem).join("")}
     </ul>
@@ -236,7 +237,19 @@ export function staticPages() {
     configResolved(config) {
       outDir = path.resolve(config.root, config.build.outDir);
     },
-    configureServer(server) {
+    async buildStart() {
+      try {
+        await syncMuso();
+      } catch (error) {
+        console.warn(`Muso sync failed, using cached credits. ${error.message || error}`);
+      }
+    },
+    async configureServer(server) {
+      try {
+        await syncMuso();
+      } catch (error) {
+        console.warn(`Muso sync failed, using cached credits. ${error.message || error}`);
+      }
       server.middlewares.use(serve);
       server.watcher.add(DATA_PATH);
       server.watcher.add(CSS_PATH);

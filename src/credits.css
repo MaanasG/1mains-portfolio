@@ -122,9 +122,14 @@ h1 {
 
 .streams {
   margin: 22px 0 0;
-  max-width: 28rem;
+  max-width: 36rem;
   color: rgba(255, 255, 255, 0.72);
   font-size: 1rem;
+}
+
+.streams a {
+  color: inherit;
+  text-underline-offset: 3px;
 }
 
 .credits {
