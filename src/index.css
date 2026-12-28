@@ -128,7 +128,7 @@ body::after {
 
 .hero {
   position: relative;
-  min-height: min(72svh, 680px);
+  min-height: calc(100svh - 10.5rem);
   display: flex;
   align-items: flex-end;
   overflow: hidden;
@@ -179,6 +179,7 @@ body::after {
 
 .wordmark {
   margin: 0 0 0 -0.208em;
+  font-family: var(--wordmark);
   font-weight: 300;
   font-size: var(--wordmark-size);
   letter-spacing: -0.08em;
@@ -190,7 +191,75 @@ body::after {
     0 0 22px rgba(255, 196, 96, 0.42),
     0 0 48px rgba(255, 150, 48, 0.28),
     0 0 90px rgba(255, 130, 36, 0.16);
+  transition: opacity 0.7s ease, color 0.55s ease, text-shadow 0.55s ease;
 }
+
+.wordmark-heat {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.wordmark-heat canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wordmark-heat.is-on { opacity: 1; }
+
+.hero-copy.is-heating .wordmark,
+.hero-copy.is-heating .wordmark-heat {
+  transition: none;
+}
+
+.hero-copy.is-heating .wordmark {
+  animation: heatTextOut 0.98s linear forwards;
+}
+
+.hero-copy.is-heating .wordmark-heat.is-on {
+  opacity: 0;
+  animation: heatCanvasIn 0.76s cubic-bezier(0.23, 1, 0.32, 1) 0.22s forwards;
+}
+
+.hero-copy.is-heating .horizontal-smear::after {
+  animation: none;
+  opacity: 0;
+}
+
+@keyframes heatTextOut {
+  0% {
+    opacity: 1;
+    filter: brightness(1);
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  22% {
+    opacity: 1;
+    filter: brightness(0.78);
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  100% {
+    opacity: 0;
+    filter: brightness(0.64);
+  }
+}
+
+@keyframes heatCanvasIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.hero-copy.is-heat .wordmark,
+.hero-copy.is-heat .horizontal-smear {
+  color: transparent;
+  text-shadow: none;
+}
+
+.hero-copy.is-heat .horizontal-smear::after { content: none; }
 
 .horizontal-smear {
   position: relative;
@@ -234,11 +303,17 @@ body::after {
   .horizontal-smear::after { animation: none; }
   .brand img { transition: filter 0.4s ease; }
   .brand:hover img { transform: none; }
+  .wordmark,
+  .wordmark-heat { transition: none; }
+  .hero-copy.is-heating .wordmark,
+  .hero-copy.is-heating .wordmark-heat { animation: none; filter: none; }
 }
 
 .hero-liner {
+  position: relative;
+  z-index: 2;
   width: max-content;
-  margin: 0.32em 0 0 calc(var(--wordmark-size) * var(--liner-bearing) * -1);
+  margin: 0.05em 0 0 calc(var(--wordmark-size) * var(--liner-bearing) * -1);
   font-family: var(--wordmark);
   font-size: calc(var(--wordmark-size) * var(--liner-ratio));
   font-weight: 400;
@@ -607,7 +682,8 @@ body::after {
 @media (prefers-reduced-motion: reduce) {
   .reel-track { animation: none; }
   .cursor-glow { display: none; }
-  .reveal { animation: none !important; opacity: 1 !important; transform: none !important; }
+  .reveal,
+  .reveal-item { animation: none !important; opacity: 1 !important; transform: none !important; }
   .hero-copy { animation: none !important; }
   .about-photo-link:hover { transform: none; }
   .daw-track { animation: none; }
@@ -926,6 +1002,8 @@ body.player-open { padding-bottom: 92px; }
   padding: 0 clamp(12px, 2vw, 28px) var(--edge-fade);
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: auto;
   background: transparent;
   border: 0;
   scrollbar-width: none;
@@ -1441,16 +1519,26 @@ body.player-open { padding-bottom: 92px; }
 
   .reveal {
     opacity: 0;
-    transform: translateY(18px);
-    animation: rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform: translateY(14px);
+    animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
     animation-play-state: paused;
   }
 
   .reveal.is-in { animation-play-state: running; }
+
+  .reveal-item {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  .reveal-group.is-in .reveal-item {
+    animation: rise 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(min(var(--reveal-i, 0), 8) * 42ms);
+  }
 }
 
 @keyframes rise {
-  from { opacity: 0; transform: translateY(18px); }
+  from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: none; }
 }
 

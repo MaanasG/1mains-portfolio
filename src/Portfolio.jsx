@@ -6,6 +6,7 @@ import SAMPLES from "virtual:samples";
 import BEATS from "virtual:beats";
 import REELS from "virtual:reels";
 import { startSmoothScroll } from "./smoothScroll";
+import { startWordmarkHeat } from "./wordmarkHeat";
 
 const streamTotal = CREDITS.streams?.total || DATA.streamCount;
 const streamsLabel = streamTotal.toLocaleString("en-US");
@@ -94,12 +95,13 @@ function Productions() {
 
   return (
     <>
-      <h2 className="prod-heading" id="prod-standouts">standouts + notable</h2>
-      <div className="prod-shelf" role="group" aria-labelledby="prod-standouts">
-        {productionItems.map(prod => (
+      <h2 className="prod-heading reveal" id="prod-standouts">standouts + notable</h2>
+      <div className="prod-shelf reveal-group" role="group" aria-labelledby="prod-standouts">
+        {productionItems.map((prod, i) => (
           <a
             key={prod.id}
-            className="prod-card"
+            className="prod-card reveal-item"
+            style={{ "--reveal-i": i }}
             href={prod.url}
             target="_blank"
             rel="noopener noreferrer"
@@ -317,7 +319,7 @@ function BetaTools() {
 function useReveal() {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const nodes = document.querySelectorAll(".reveal");
+    const nodes = document.querySelectorAll(".reveal, .reveal-group");
     const observer = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
         if (!entry.isIntersecting) return;
@@ -325,7 +327,11 @@ function useReveal() {
         observer.unobserve(entry.target);
       });
     }, { threshold: 0.16, rootMargin: "0px 0px -8% 0px" });
-    nodes.forEach(node => observer.observe(node));
+    nodes.forEach(node => {
+      const box = node.getBoundingClientRect();
+      if (box.top < window.innerHeight && box.bottom > 0) node.classList.add("is-in");
+      else observer.observe(node);
+    });
     return () => observer.disconnect();
   }, []);
 }
@@ -505,14 +511,21 @@ function HeroCopy() {
     let cancel = false;
     fit();
     document.fonts?.ready.then(() => { if (!cancel) fit(); });
-    return () => { cancel = true; };
+    window.addEventListener("resize", fit);
+    return () => {
+      cancel = true;
+      window.removeEventListener("resize", fit);
+    };
   }, []);
+
+  useEffect(() => startWordmarkHeat(ref.current), []);
 
   return (
     <div className="hero-copy" ref={ref}>
       <h1 className="wordmark">
         <span className="horizontal-smear">1</span>mains
       </h1>
+      <div className="wordmark-heat" aria-hidden="true" />
       <p className="hero-liner">indian american record producer</p>
       <p className="hero-liner is-soft">based in nyc</p>
     </div>
@@ -608,6 +621,7 @@ export default function Portfolio() {
                 key={catalog}
                 groups={catalog === "beats" ? BEATS : SAMPLES}
                 empty={catalog === "beats" ? "Drop audio files into the beats folder." : "Drop audio files into the samples folder."}
+                autoPlay={catalog === "samples" ? "frontside misty" : null}
               />
               {(catalog === "beats" ? store : archive) && (
                 <a
@@ -620,16 +634,16 @@ export default function Portfolio() {
                 </a>
               )}
             </div>
-            <div className="preview-reels" id="reels">
+            <div className="preview-reels reveal" id="reels">
               <ReelColumns items={REELS} />
             </div>
           </div>
         </section>
 
         <section className="band work-band" id="work">
-          <div className="work-layout reveal">
-            <p className="band-kicker">productions</p>
-            <div className="work-head">
+          <div className="work-layout">
+            <p className="band-kicker reveal">productions</p>
+            <div className="work-head reveal">
               <p className="streams-total">
                 <span className="streams-number">{streamsLabel}</span>
                 <span className="streams-unit">total streams across {CREDITS.source?.creditCount || creditTracks.length} credits</span>
@@ -668,26 +682,28 @@ export default function Portfolio() {
           <div className="about-quote-frame" aria-hidden="true">
             <p className="about-quote">“</p>
           </div>
-          <p className="band-kicker">about</p>
-          <div className="about-layout">
-            <a className="about-photo-link" href="https://www.maanasgopi.com" target="_blank" rel="noopener noreferrer" aria-label="Maanas Gopi tech and professional portfolio">
-              <img className="about-photo" src={DATA.about.image} alt="" decoding="async" loading="lazy" />
-            </a>
-            <div className="about-copy">
-              {DATA.about.paragraphs.map(text => (
-                <p key={text}>
-                  {text.startsWith("Maanas Gopi") ? (
-                    <>
-                      <a className="about-name" href="https://www.maanasgopi.com" target="_blank" rel="noopener noreferrer">Maanas Gopi</a>
-                      {text.slice("Maanas Gopi".length)}
-                    </>
-                  ) : text}
+          <div className="about-reveal reveal">
+            <p className="band-kicker">about</p>
+            <div className="about-layout">
+              <a className="about-photo-link" href="https://www.maanasgopi.com" target="_blank" rel="noopener noreferrer" aria-label="Maanas Gopi tech and professional portfolio">
+                <img className="about-photo" src={DATA.about.image} alt="" decoding="async" loading="lazy" />
+              </a>
+              <div className="about-copy">
+                {DATA.about.paragraphs.map(text => (
+                  <p key={text}>
+                    {text.startsWith("Maanas Gopi") ? (
+                      <>
+                        <a className="about-name" href="https://www.maanasgopi.com" target="_blank" rel="noopener noreferrer">Maanas Gopi</a>
+                        {text.slice("Maanas Gopi".length)}
+                      </>
+                    ) : text}
+                  </p>
+                ))}
+                <p className="about-links">
+                  <a className="about-genius" href={geniusProfile?.url || "https://genius.com/artists/1mains"} target="_blank" rel="noopener noreferrer">Genius →</a>
+                  <a className="about-site" href="https://www.maanasgopi.com" target="_blank" rel="noopener noreferrer">tech + professional portfolio · maanasgopi.com</a>
                 </p>
-              ))}
-              <p className="about-links">
-                <a className="about-genius" href={geniusProfile?.url || "https://genius.com/artists/1mains"} target="_blank" rel="noopener noreferrer">Genius →</a>
-                <a className="about-site" href="https://www.maanasgopi.com" target="_blank" rel="noopener noreferrer">tech + professional portfolio · maanasgopi.com</a>
-              </p>
+              </div>
             </div>
           </div>
         </section>

@@ -77,13 +77,22 @@ function trackMeta(name) {
   };
 }
 
-export default function SamplePlayer({ groups = [], empty = "Drop audio files into the samples folder." }) {
+const INTRO_FADE_MS = 3600;
+let introPlayed = false;
+
+function easeInOut(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2;
+}
+
+export default function SamplePlayer({ groups = [], empty = "Drop audio files into the samples folder.", autoPlay = null }) {
   const tracks = useMemo(() => groups.flatMap(g => g.tracks || []), [groups]);
   const audioRef = useRef(null);
   const panelRef = useRef(null);
   const loadedId = useRef(null);
   const pendingSeek = useRef(null);
   const stopScrub = useRef(null);
+  const fadeRaf = useRef(0);
+  const introUnlock = useRef(null);
   const [currentId, setCurrentId] = useState(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -102,7 +111,33 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
     return () => document.body.classList.remove("player-open");
   }, [current]);
 
-  useEffect(() => () => stopScrub.current?.(), []);
+  useEffect(() => () => {
+    stopScrub.current?.();
+    if (fadeRaf.current) cancelAnimationFrame(fadeRaf.current);
+    introUnlock.current?.();
+  }, []);
+
+  function stopFade() {
+    if (fadeRaf.current) cancelAnimationFrame(fadeRaf.current);
+    fadeRaf.current = 0;
+  }
+
+  function fadeVolume(audio, to, ms) {
+    stopFade();
+    const from = audio.volume;
+    if (ms <= 0 || Math.abs(to - from) < 0.001) {
+      audio.volume = to;
+      return;
+    }
+    const started = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, Math.max(0, (now - started) / ms));
+      audio.volume = Math.min(1, Math.max(0, from + (to - from) * easeInOut(t)));
+      if (t < 1) fadeRaf.current = requestAnimationFrame(tick);
+      else fadeRaf.current = 0;
+    };
+    fadeRaf.current = requestAnimationFrame(tick);
+  }
 
   useEffect(() => {
     if (!leaving) return undefined;
@@ -141,8 +176,84 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
     };
   }, [tracks]);
 
+  useEffect(() => {
+    if (!autoPlay || introPlayed) return undefined;
+    const track = tracks.find(item => item.name.toLowerCase().includes(autoPlay));
+    const audio = audioRef.current;
+    if (!track || !audio) return undefined;
+
+    let alive = true;
+
+    const clearUnlock = () => {
+      if (!introUnlock.current) return;
+      introUnlock.current();
+      introUnlock.current = null;
+    };
+
+    const begin = () => {
+      if (!alive || introPlayed || loadedId.current) return;
+      stopScrub.current?.();
+      pendingSeek.current = null;
+      setScrubbing(null);
+      setLeaving(null);
+      audio.src = track.src;
+      audio.volume = 0;
+      loadedId.current = track.id;
+      setCurrentId(track.id);
+      setTime(0);
+      setLiveDuration(track.duration || 0);
+      audio.play().then(() => {
+        if (!alive) return;
+        clearUnlock();
+        fadeVolume(audio, 1, INTRO_FADE_MS);
+        window.setTimeout(() => {
+          if (alive) introPlayed = true;
+        }, 0);
+      }).catch(() => {
+        if (!alive || introPlayed) return;
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        audio.volume = 1;
+        loadedId.current = null;
+        setCurrentId(null);
+        setPlaying(false);
+        const onGesture = (event) => {
+          if (introPlayed || loadedId.current) return;
+          if (event.target instanceof Element && event.target.closest(".sample-row, .now-bar, .catalog-switch")) return;
+          clearUnlock();
+          begin();
+        };
+        introUnlock.current = () => {
+          window.removeEventListener("pointerdown", onGesture, true);
+          window.removeEventListener("touchstart", onGesture, true);
+          window.removeEventListener("keydown", onGesture, true);
+        };
+        window.addEventListener("pointerdown", onGesture, true);
+        window.addEventListener("touchstart", onGesture, true);
+        window.addEventListener("keydown", onGesture, true);
+      });
+    };
+
+    begin();
+    return () => {
+      alive = false;
+      clearUnlock();
+      stopFade();
+      if (introPlayed) return;
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      audio.volume = 1;
+      loadedId.current = null;
+    };
+  }, [autoPlay, tracks]);
+
   function toggle(track) {
     const audio = audioRef.current;
+    introPlayed = true;
+    introUnlock.current?.();
+    stopFade();
     if (loadedId.current === track.id) {
       if (!audio.paused) {
         audio.pause();
@@ -160,6 +271,7 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
       setTime(0);
       setLiveDuration(track.duration || 0);
     }
+    audio.volume = 1;
     audio.play().catch(() => {});
   }
 
@@ -244,8 +356,12 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
   function stop() {
     if (!current) return;
     const audio = audioRef.current;
+    introPlayed = true;
+    introUnlock.current?.();
+    stopFade();
     setLeaving({ track: current, time: shownTime, duration, progress, playing });
     audio.pause();
+    audio.volume = 1;
     audio.removeAttribute("src");
     audio.load();
     loadedId.current = null;
@@ -320,7 +436,8 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
 
       <audio
         ref={audioRef}
-        preload="metadata"
+        playsInline
+        preload="auto"
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
         onLoadedMetadata={onLoadedMetadata}
         onDurationChange={onLoadedMetadata}

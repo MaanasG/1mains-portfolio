@@ -35,7 +35,16 @@ function publicSrc(prefix, rel) {
   return `${prefix}/${rel.split(/[\\/]/).map(encodeURIComponent).join("/")}`;
 }
 
-function scanSamples(dir, prefix = "/samples", fallbackGroup = "samples") {
+const SAMPLE_ORDER = ["frontside misty", "bad timing", "24seven", "volumes", "iceberg", "robinhood", "chasing feels", "fake it"];
+const BEAT_ORDER = ["multiplayer", "run it by me", "beautiful eyes", "lose my number", "forgettable", "katana"];
+
+function trackRank(name, order) {
+  const lower = name.toLowerCase();
+  const index = order.findIndex(key => lower.includes(key));
+  return index === -1 ? order.length : index;
+}
+
+function scanSamples(dir, prefix = "/samples", fallbackGroup = "samples", order = null, keepUnlisted = false) {
   const groups = new Map();
   const add = (group, track) => {
     if (!groups.has(group)) groups.set(group, []);
@@ -65,7 +74,11 @@ function scanSamples(dir, prefix = "/samples", fallbackGroup = "samples") {
   walk(dir, null);
   return [...groups.entries()].map(([group, tracks]) => ({
     group,
-    tracks: tracks.sort((a, b) => a.name.localeCompare(b.name)),
+    tracks: order
+      ? tracks
+        .filter(track => keepUnlisted || trackRank(track.name, order) < order.length)
+        .sort((a, b) => trackRank(a.name, order) - trackRank(b.name, order) || a.name.localeCompare(b.name))
+      : tracks.sort((a, b) => a.name.localeCompare(b.name)),
   }));
 }
 
@@ -201,8 +214,8 @@ export function mediaFolders() {
       if (id === "virtual:reels") return reelsId;
     },
     load(id) {
-      if (id === samplesId) return `export default ${JSON.stringify(scanSamples(samplesDir))}`;
-      if (id === beatsId) return `export default ${JSON.stringify(scanSamples(beatsDir, "/beats", "beats"))}`;
+      if (id === samplesId) return `export default ${JSON.stringify(scanSamples(samplesDir, "/samples", "samples", SAMPLE_ORDER, true))}`;
+      if (id === beatsId) return `export default ${JSON.stringify(scanSamples(beatsDir, "/beats", "beats", BEAT_ORDER))}`;
       if (id === reelsId) return `export default ${JSON.stringify(scanReels(reelsDir))}`;
     },
     configureServer(server) {
