@@ -1,0 +1,252 @@
+:root {
+  --inset: clamp(22px, 5vw, 72px);
+  --muted: rgba(255, 255, 255, 0.42);
+  --soft: rgba(255, 236, 214, 0.72);
+  --amber: #fbbf24;
+  --display: "Syne", "Avenir Next", "Segoe UI", sans-serif;
+  --body: "Yu Gothic UI", "Yu Gothic", YuGothic, "Hiragino Kaku Gothic ProN", "Segoe UI", sans-serif;
+}
+
+html {
+  color-scheme: dark;
+  background: #000;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #000;
+  color: #fff;
+  font-family: var(--body);
+  line-height: 1.45;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.4;
+  mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='1.5 0 0 0 0 0.55 0 0 0 0 0.08 0 0 0 0 1.1 0 0 0 -0.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+
+:focus-visible {
+  outline: 1px solid var(--amber);
+  outline-offset: 3px;
+}
+
+header,
+main {
+  position: relative;
+  z-index: 1;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px var(--inset);
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+}
+
+.mark img {
+  width: 24px;
+  height: 24px;
+  filter: saturate(0.86) brightness(0.84);
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+
+nav a,
+.elsewhere a,
+.links a,
+.charts a,
+main a {
+  color: var(--soft);
+  text-decoration: none;
+}
+
+nav a {
+  font-family: var(--display);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+nav a[aria-current="page"],
+nav a:hover,
+.elsewhere a:hover,
+.links a:hover,
+.charts a:hover,
+.song:hover {
+  color: #ffd27a;
+}
+
+main {
+  padding: clamp(48px, 12vh, 120px) var(--inset) 96px;
+  max-width: 52rem;
+}
+
+.kicker {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-family: var(--display);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--body);
+  font-size: clamp(3.4rem, 12vw, 7rem);
+  font-weight: 300;
+  letter-spacing: -0.07em;
+  line-height: 0.9;
+}
+
+.streams {
+  margin: 22px 0 0;
+  max-width: 28rem;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 1rem;
+}
+
+.credits {
+  list-style: none;
+  margin: clamp(56px, 10vh, 96px) 0 0;
+  padding: 0;
+}
+
+.credits > li {
+  padding: 22px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.credits > li:last-child {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.song {
+  display: inline-block;
+  color: #fff;
+  font-family: var(--display);
+  font-size: clamp(1.15rem, 2.4vw, 1.55rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.by {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 12px 0 0;
+}
+
+.links a,
+.elsewhere a,
+.charts span {
+  font-family: var(--display);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: lowercase;
+}
+
+.charts {
+  margin-top: clamp(64px, 12vh, 120px);
+}
+
+.charts h2 {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-family: var(--display);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.charts ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.charts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+  padding: 14px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.charts li:last-child {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.charts a {
+  color: #fff;
+  font-family: var(--display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+
+.elsewhere {
+  margin-top: clamp(64px, 12vh, 120px);
+  gap: 10px 22px;
+}
+
+figure {
+  margin: 36px 0 0;
+  padding: 0;
+}
+
+figure img {
+  display: block;
+  width: min(100%, 360px);
+  height: auto;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+figcaption {
+  margin-top: 12px;
+  max-width: 28rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+main > p {
+  margin: 18px 0 0;
+}
+
+@media (max-width: 640px) {
+  header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

@@ -1,0 +1,275 @@
+{
+  "artist": {
+    "name": "1mains",
+    "alternateName": "Mains",
+    "url": "https://www.mains.live/",
+    "sameAs": [
+      "https://instagram.com/1mains",
+      "https://soundcloud.com/1mains",
+      "https://genius.com/artists/1mains",
+      "https://youtube.com/@1mainsarchive",
+      "https://t.me/+E-VyIJXcoGplNTZh"
+    ]
+  },
+  "streams": {
+    "total": 7200000,
+    "label": "7.2M streams",
+    "asOf": "Dec 27, 2026"
+  },
+  "tracks": [
+    {
+      "song": "LOST IN YOU",
+      "artist": "Leondis, Subarctic",
+      "album": null,
+      "role": "Co-Producer",
+      "year": 2026,
+      "label": "Lost In Dreams",
+      "isrc": null,
+      "links": {
+        "spotify": "https://open.spotify.com/track/5t8DLZqVZl27BgMqnZfPEc",
+        "appleMusic": null,
+        "youtube": null,
+        "genius": null,
+        "qobuz": null,
+        "tidal": null,
+        "muso": null,
+        "bandcamp": null
+      },
+      "notes": [
+        {
+          "text": "Chill Nation",
+          "url": "https://www.youtube.com/watch?v=tNcpeMgaQao"
+        },
+        {
+          "text": "Red Rocks",
+          "url": "https://www.youtube.com/watch?v=MWHIV79BHfc"
+        },
+        {
+          "text": "43:44",
+          "url": "https://www.youtube.com/watch?v=MWHIV79BHfc&t=2624s"
+        }
+      ]
+    },
+    {
+      "song": "Lefty",
+      "artist": "Autumn!",
+      "album": "Midnight Club 2",
+      "role": "Producer",
+      "year": 2026,
+      "label": null,
+      "isrc": null,
+      "links": {
+        "spotify": "https://open.spotify.com/track/0AzgAXgmSE9YVXwl9jubmE",
+        "appleMusic": "https://music.apple.com/us/album/midnight-club-2/6820884217",
+        "youtube": null,
+        "genius": null,
+        "qobuz": null,
+        "tidal": null,
+        "muso": null,
+        "bandcamp": null
+      },
+      "notes": []
+    },
+    {
+      "song": "they don’t even know",
+      "artist": "Artie J",
+      "album": "softcore",
+      "role": "Producer",
+      "year": 2025,
+      "label": null,
+      "isrc": null,
+      "links": {
+        "spotify": "https://open.spotify.com/track/5yjL0Q1izlFUOEDJbqO1hM",
+        "appleMusic": null,
+        "youtube": null,
+        "genius": null,
+        "qobuz": null,
+        "tidal": null,
+        "muso": null,
+        "bandcamp": null,
+        "shazam": "https://www.shazam.com/album/1843401842/softcore"
+      },
+      "notes": []
+    },
+    {
+      "song": "Hold On",
+      "artist": "Jace!",
+      "album": null,
+      "role": null,
+      "year": 2019,
+      "label": null,
+      "isrc": null,
+      "links": {
+        "spotify": "https://open.spotify.com/track/6pQNNtfCYSJZH4qMGVx0Cs",
+        "appleMusic": null,
+        "youtube": "https://www.youtube.com/watch?v=S3j8toU5cks",
+        "genius": null,
+        "qobuz": null,
+        "tidal": null,
+        "muso": null,
+        "bandcamp": null
+      },
+      "notes": []
+    },
+    {
+      "song": "AWAKENESE",
+      "artist": "Lil Darkie & CHRIST DILLINGER",
+      "album": null,
+      "role": null,
+      "year": 2024,
+      "label": null,
+      "isrc": null,
+      "links": {
+        "spotify": "https://open.spotify.com/track/322IFKAEahTbl2o2qBGUdV",
+        "appleMusic": null,
+        "youtube": null,
+        "genius": null,
+        "qobuz": null,
+        "tidal": null,
+        "muso": null,
+        "bandcamp": null
+      },
+      "notes": []
+    },
+    {
+      "song": "Здоровье",
+      "artist": "OG Buda",
+      "album": null,
+      "role": null,
+      "year": 2023,
+      "label": null,
+      "isrc": null,
+      "links": {
+        "spotify": "https://open.spotify.com/track/3fAopD7hP8PKrLNMtx4rji",
+        "appleMusic": null,
+        "youtube": null,
+        "genius": null,
+        "qobuz": null,
+        "tidal": null,
+        "muso": null,
+        "bandcamp": null
+      },
+      "notes": []
+    },
+    {
+      "song": "Bank",
+      "artist": "Jdot Breezy & Lil Poppa",
+      "album": null,
+      "role": null,
+      "year": 2023,
+      "label": null,
+      "isrc": null,
+      "links": {
+        "spotify": "https://open.spotify.com/track/6YsUKReVh2Sfsi9TJfvoND",
+        "appleMusic": null,
+        "youtube": null,
+        "genius": null,
+        "qobuz": null,
+        "tidal": null,
+        "muso": null,
+        "bandcamp": null
+      },
+      "notes": []
+    },
+    {
+      "song": "Hold On, Pt. 2",
+      "artist": "Jace!",
+      "album": null,
+      "role": null,
+      "year": 2022,
+      "label": null,
+      "isrc": null,
+      "links": {
+        "spotify": "https://open.spotify.com/track/4UbHeElP9M5ziqe1VvyUOJ",
+        "appleMusic": null,
+        "youtube": null,
+        "genius": null,
+        "qobuz": null,
+        "tidal": null,
+        "muso": null,
+        "bandcamp": null
+      },
+      "notes": []
+    },
+    {
+      "song": "spell thot!",
+      "artist": "Bernard Jabs",
+      "album": null,
+      "role": null,
+      "year": 2024,
+      "label": null,
+      "isrc": null,
+      "links": {
+        "spotify": "https://open.spotify.com/track/3Kljx0hl4lJTEtlTvBnnx6",
+        "appleMusic": null,
+        "youtube": null,
+        "genius": null,
+        "qobuz": null,
+        "tidal": null,
+        "muso": null,
+        "bandcamp": null
+      },
+      "notes": []
+    },
+    {
+      "song": "CLEVELAND (OUTRO)",
+      "artist": "Desire",
+      "album": null,
+      "role": null,
+      "year": 2025,
+      "label": null,
+      "isrc": null,
+      "links": {
+        "spotify": "https://open.spotify.com/track/4qwxSPBaFxhMujIAA2ehie",
+        "appleMusic": null,
+        "youtube": null,
+        "genius": null,
+        "qobuz": null,
+        "tidal": null,
+        "muso": null,
+        "bandcamp": null
+      },
+      "notes": []
+    },
+    {
+      "song": "telly",
+      "artist": "mig",
+      "album": null,
+      "role": null,
+      "year": 2025,
+      "label": null,
+      "isrc": null,
+      "links": {
+        "spotify": "https://open.spotify.com/track/4kRLyLUbC150Q6zkRhpn1a",
+        "appleMusic": null,
+        "youtube": null,
+        "genius": null,
+        "qobuz": null,
+        "tidal": null,
+        "muso": null,
+        "bandcamp": null
+      },
+      "notes": []
+    }
+  ],
+  "charts": [
+    {
+      "line": "#133 softcore · Artie J",
+      "detail": "R&B Top Albums, Apple Music",
+      "file": "/proof/artie_j_softcore_apple_charts.png",
+      "alt": "softcore by Artie J at #133, R&B Top Albums, Apple Music"
+    },
+    {
+      "line": "#24 Midnight Club 2 · Autumn!",
+      "detail": "Hip-Hop Top Albums, Apple Music",
+      "file": "/proof/autumn_midnight_club_2_apple_charts.png",
+      "alt": "Midnight Club 2 by Autumn! at #24, Hip-Hop Top Albums, Apple Music"
+    }
+  ],
+  "elsewhere": [
+    { "label": "instagram", "url": "https://instagram.com/1mains" },
+    { "label": "soundcloud", "url": "https://soundcloud.com/1mains" },
+    { "label": "genius", "url": "https://genius.com/artists/1mains" },
+    { "label": "telegram", "url": "https://t.me/+E-VyIJXcoGplNTZh" }
+  ]
+}

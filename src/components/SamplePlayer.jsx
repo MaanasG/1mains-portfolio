@@ -9,29 +9,35 @@ function fmtTime(s) {
   return `${m}:${sec.toString().padStart(2, "0")}`;
 }
 
-function drawWave(canvas, peaks, progress) {
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth;
-  const h = canvas.clientHeight;
-  if (!w || !h || !peaks?.length) return;
-  const pw = Math.floor(w * dpr);
-  const ph = Math.floor(h * dpr);
-  if (canvas.width !== pw || canvas.height !== ph) {
-    canvas.width = pw;
-    canvas.height = ph;
+function trackBpm(name) {
+  const tagged = name.match(/(\d+)\s*bpm/i);
+  if (tagged) return Number(tagged[1]);
+  const nums = [...name.matchAll(/(?:^|[^\d])(\d{2,3})(?=[^\d]|$)/g)].map(match => Number(match[1]));
+  return nums.find(n => n >= 70 && n <= 190) || 120;
+}
+
+const PALETTES = [
+  [12, 42, 336],
+  [188, 268, 156],
+  [328, 198, 262],
+  [78, 38, 168],
+  [22, 348, 282],
+  [168, 92, 210],
+  [204, 176, 322],
+  [292, 24, 56],
+  [6, 48, 332],
+  [152, 312, 52],
+];
+
+function motifOf(id) {
+  let hash = 2166136261;
+  for (let i = 0; i < id.length; i++) {
+    hash ^= id.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
   }
-  const ctx = canvas.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-  const gap = 2;
-  const barW = Math.max(1.25, (w - gap * (peaks.length - 1)) / peaks.length);
-  peaks.forEach((p, i) => {
-    const bh = Math.max(2, p * (h - 4));
-    const x = i * (barW + gap);
-    const played = (i + 0.5) / peaks.length <= progress;
-    ctx.fillStyle = played ? "#ffe4b0" : "rgba(255, 156, 48, 0.42)";
-    ctx.fillRect(x, (h - bh) / 2, barW, bh);
-  });
+  const n = hash >>> 0;
+  const [hue, alt, accent] = PALETTES[n % PALETTES.length];
+  return { hue, alt, accent, motif: (n >>> 8) % 4 };
 }
 
 function PlayIcon() {
@@ -51,13 +57,6 @@ function PauseIcon() {
   );
 }
 
-const WASHES = [
-  "rgba(255, 168, 48, 0.12)",
-  "rgba(255, 104, 32, 0.1)",
-  "rgba(255, 206, 112, 0.08)",
-  "rgba(226, 86, 40, 0.11)",
-];
-
 function trackMeta(name) {
   const tags = [];
   const bpm = name.match(/(\d+)\s*bpm/i);
@@ -71,7 +70,11 @@ function trackMeta(name) {
   }
   let title = name.replace(/!+/g, " ").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
   title = title.replace(/^1mains\s*[-–—]\s*/i, "").trim();
-  return { title: title || name, tags: tags.slice(0, 4) };
+  return {
+    title: (title || name).toLowerCase(),
+    tags: tags.slice(0, 4).map(tag => tag.toLowerCase()),
+    bpm: trackBpm(name),
+  };
 }
 
 export default function SamplePlayer({ groups = [], empty = "Drop audio files into the samples folder." }) {
@@ -79,6 +82,8 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
   const audioRef = useRef(null);
   const panelRef = useRef(null);
   const loadedId = useRef(null);
+  const seekRatio = useRef(null);
+  const awaitingMeta = useRef(false);
   const [currentId, setCurrentId] = useState(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -107,7 +112,7 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
           const meta = await decodeTrack(track.src);
           if (!cancel) setDecoded(prev => prev[track.src] ? prev : { ...prev, [track.src]: meta });
         } catch {
-          /* waveform stays empty if a file can't be read */
+          /* duration stays unset if a file can't be read */
         }
       }
     };
@@ -124,21 +129,6 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
       io.disconnect();
     };
   }, [tracks]);
-
-  useEffect(() => {
-    document.querySelectorAll(".sample-wave").forEach(canvas => {
-      const id = canvas.dataset.id;
-      const track = tracks.find(t => t.id === id);
-      const peaks = track?.peaks || decoded[track?.src]?.peaks;
-      if (!peaks) return;
-      drawWave(canvas, peaks, id === currentId ? progress : 0);
-    });
-  }, [currentId, progress, tracks, decoded]);
-
-  function whenReady(audio, fn) {
-    if (audio.readyState >= 1) fn();
-    else audio.addEventListener("loadedmetadata", fn, { once: true });
-  }
 
   function ensure(track) {
     const audio = audioRef.current;
@@ -164,18 +154,47 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
 
   function seek(track, ratio) {
     const el = ensure(track);
-    whenReady(el, () => {
-      const dur = el.duration || track.duration || 0;
-      el.currentTime = Math.min(dur, Math.max(0, ratio * dur));
-      setTime(el.currentTime);
-      if (el.paused) el.play().catch(() => {});
-    });
+    seekRatio.current = ratio;
+    const apply = () => {
+      const wanted = seekRatio.current;
+      if (wanted == null) return;
+      const dur = Number.isFinite(el.duration) && el.duration > 0
+        ? el.duration
+        : (track.duration || decoded[track.src]?.duration || 0);
+      if (!dur) return;
+      const next = Math.min(dur, Math.max(0, wanted * dur));
+      if (Math.abs(el.currentTime - next) > 0.03) el.currentTime = next;
+      setTime(next);
+      if (Number.isFinite(el.duration) && el.duration > 0) setLiveDuration(el.duration);
+    };
+    if (el.readyState >= 1) apply();
+    else if (!awaitingMeta.current) {
+      awaitingMeta.current = true;
+      el.addEventListener("loadedmetadata", () => {
+        awaitingMeta.current = false;
+        apply();
+      }, { once: true });
+    }
+    if (el.paused) el.play().catch(() => {});
   }
 
   function scrub(track, event) {
     const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width) return;
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
     seek(track, ratio);
+  }
+
+  function scrubHandlers(track) {
+    return {
+      onPointerDown: (event) => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        scrub(track, event);
+      },
+      onPointerMove: (event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) scrub(track, event);
+      },
+    };
   }
 
   function stop() {
@@ -203,22 +222,30 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
       <div className="sample-panel" ref={panelRef}>
         {groups.map(group => (
           <div className="sample-group" key={group.group}>
-            <div className="sample-group-head">
-              <span>{group.group}</span>
-              <span>{group.tracks.length}</span>
-            </div>
-            {group.tracks.map((track, index) => {
+            {groups.length > 1 && (
+              <div className="sample-group-head">
+                <span>{group.group}</span>
+                <span>{group.tracks.length}</span>
+              </div>
+            )}
+            {group.tracks.map((track) => {
               const active = track.id === currentId;
-              const shown = active ? time : 0;
               const total = active && duration ? duration : (decoded[track.src]?.duration || track.duration || 0);
               const amount = active ? progress : 0;
-              const { title, tags } = trackMeta(track.name);
+              const { title, tags, bpm } = trackMeta(track.name);
+              const motif = motifOf(track.id);
               return (
                 <div
-                  className={active && playing ? "sample-row is-playing" : "sample-row"}
+                  className={active && playing ? "sample-row is-playing" : active ? "sample-row is-active" : "sample-row"}
                   key={track.id}
-                  style={{ "--wash": WASHES[index % WASHES.length] }}
+                  style={{
+                    "--glow-h": motif.hue,
+                    "--glow-b": motif.alt,
+                    "--glow-c": motif.accent,
+                    "--cycle": `${((12 * 60) / bpm).toFixed(2)}s`,
+                  }}
                 >
+                  <div className="sample-glow" data-motif={motif.motif} aria-hidden="true" />
                   <button
                     type="button"
                     className="sample-play"
@@ -229,27 +256,18 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
                   </button>
                   <div className="sample-info">
                     <div className="sample-name" title={track.name}>{title}</div>
+                    {tags.length > 0 && <div className="sample-tags">{tags.join(" · ")}</div>}
                   </div>
-                  <div className="sample-time">{fmtTime(shown)} / {fmtTime(total)}</div>
-                  <div className="sample-tags">
-                    {tags.map(tag => <span key={tag}>{tag}</span>)}
-                  </div>
-                  <canvas
-                    className={track.peaks || decoded[track.src]?.peaks ? "sample-wave is-drawn" : "sample-wave"}
-                    data-id={track.id}
+                  <div className="sample-time">{active ? fmtTime(time) : fmtTime(total)}</div>
+                  <div
+                    className="sample-seek"
                     role="slider"
                     tabIndex={0}
                     aria-label={`Seek ${track.name}`}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={Math.round(amount * 100)}
-                    onPointerDown={(e) => {
-                      e.currentTarget.setPointerCapture(e.pointerId);
-                      scrub(track, e);
-                    }}
-                    onPointerMove={(e) => {
-                      if (e.currentTarget.hasPointerCapture(e.pointerId)) scrub(track, e);
-                    }}
+                    {...scrubHandlers(track)}
                     onKeyDown={(e) => {
                       if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
                       e.preventDefault();
@@ -286,7 +304,22 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
           </button>
           <div className="now-main">
             <div className="now-name" title={current.name}>{trackMeta(current.name).title}</div>
-            <div className="now-track">
+            <div
+              className="now-track"
+              role="slider"
+              tabIndex={0}
+              aria-label={`Seek ${current.name}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(progress * 100)}
+              {...scrubHandlers(current)}
+              onKeyDown={(e) => {
+                if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                e.preventDefault();
+                const next = Math.min(1, Math.max(0, progress + (e.key === "ArrowRight" ? 0.05 : -0.05)));
+                seek(current, next);
+              }}
+            >
               <div className="now-fill" style={{ width: `${progress * 100}%` }} />
             </div>
           </div>

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Allow: /credits
+Allow: /proof
+
+Sitemap: https://www.mains.live/sitemap.xml
