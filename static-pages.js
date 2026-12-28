@@ -257,15 +257,16 @@ export function staticPages() {
     configurePreviewServer(server) {
       server.middlewares.use((req, _res, next) => {
         const pathname = pathnameOf(req);
-        if (pathname === "/credits" || pathname === "/credits/") req.url = "/credits.html";
+        if (pathname === "/credits" || pathname === "/credits/") req.url = "/credits/index.html";
         next();
       });
       server.middlewares.use(serve);
     },
     closeBundle() {
       const data = load();
+      fs.mkdirSync(path.join(outDir, "credits"), { recursive: true });
       fs.mkdirSync(path.join(outDir, "proof"), { recursive: true });
-      fs.writeFileSync(path.join(outDir, "credits.html"), renderCredits(data));
+      fs.writeFileSync(path.join(outDir, "credits", "index.html"), renderCredits(data));
       fs.writeFileSync(path.join(outDir, "proof", "index.html"), renderProof(data));
       fs.copyFileSync(CSS_PATH, path.join(outDir, "credits.css"));
     },
