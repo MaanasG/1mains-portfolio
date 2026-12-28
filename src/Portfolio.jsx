@@ -439,6 +439,86 @@ function CursorGlow() {
 
 const HERO_VIDEO_START = 2;
 
+function glyphInk(node, offset, ctx, style) {
+  const range = document.createRange();
+  range.setStart(node, offset);
+  range.setEnd(node, offset + 1);
+  const x = range.getBoundingClientRect().left;
+  const k = parseFloat(style.fontSize) / 200;
+  ctx.font = `${style.fontWeight} 200px ${style.fontFamily}`;
+  const m = ctx.measureText(node.data[offset]);
+  return { left: x - m.actualBoundingBoxLeft * k, right: x + m.actualBoundingBoxRight * k };
+}
+
+function stemCenter(style) {
+  const size = 200;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  ctx.font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
+  ctx.fillText("1", 0, size * 0.9);
+  const row = ctx.getImageData(0, Math.round(size * 0.7), size, 1).data;
+  let first = -1;
+  let last = -1;
+  for (let x = 0; x < size; x++) {
+    if (row[x * 4 + 3] < 128) continue;
+    if (first < 0) first = x;
+    last = x;
+  }
+  return first < 0 ? null : (first + last + 1) / 2 / size;
+}
+
+function HeroCopy() {
+  const ref = useRef(null);
+
+  useLayoutEffect(() => {
+    const root = ref.current;
+    const mark = root.querySelector(".wordmark");
+    const liner = root.querySelector(".hero-liner");
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (!ctx) return undefined;
+
+    const fit = () => {
+      const markStyle = getComputedStyle(mark);
+      const linerStyle = getComputedStyle(liner);
+      const markSize = parseFloat(markStyle.fontSize);
+      const linerSize = parseFloat(linerStyle.fontSize);
+      const markText = mark.lastChild;
+      const linerText = liner.firstChild;
+
+      const markRight = glyphInk(markText, markText.length - 1, ctx, markStyle).right;
+      const start = glyphInk(linerText, 0, ctx, linerStyle).left;
+      const end = glyphInk(linerText, linerText.length - 1, ctx, linerStyle).right;
+      if (end <= start) return;
+
+      const box = root.getBoundingClientRect().left + parseFloat(getComputedStyle(root).paddingLeft);
+      const scale = (markRight - box) / (end - start);
+      const ratio = (linerSize * scale) / markSize;
+      const bearing = ((start - liner.getBoundingClientRect().left) * scale) / markSize;
+      root.style.setProperty("--liner-ratio", ratio.toFixed(5));
+      root.style.setProperty("--liner-bearing", bearing.toFixed(5));
+      const stem = stemCenter(markStyle);
+      if (stem) root.style.setProperty("--one-stem", `${stem.toFixed(4)}em`);
+    };
+
+    let cancel = false;
+    fit();
+    document.fonts?.ready.then(() => { if (!cancel) fit(); });
+    return () => { cancel = true; };
+  }, []);
+
+  return (
+    <div className="hero-copy" ref={ref}>
+      <h1 className="wordmark">
+        <span className="horizontal-smear">1</span>mains
+      </h1>
+      <p className="hero-liner">indian american record producer</p>
+      <p className="hero-liner is-soft">based in nyc</p>
+    </div>
+  );
+}
+
 export default function Portfolio() {
   const heroRef = useRef(null);
 
@@ -507,13 +587,7 @@ export default function Portfolio() {
           </video>
           <div className="hero-shade" />
         </div>
-        <div className="hero-copy">
-          <h1 className="wordmark">
-            <span className="horizontal-smear">1</span>mains
-          </h1>
-          <p className="hero-liner">indian american record producer</p>
-          <p className="hero-liner is-soft">based in nyc</p>
-        </div>
+        <HeroCopy />
       </section>
 
       <main>

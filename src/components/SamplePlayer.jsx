@@ -82,22 +82,33 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
   const audioRef = useRef(null);
   const panelRef = useRef(null);
   const loadedId = useRef(null);
-  const seekRatio = useRef(null);
-  const awaitingMeta = useRef(false);
+  const pendingSeek = useRef(null);
+  const stopScrub = useRef(null);
   const [currentId, setCurrentId] = useState(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
+  const [scrubbing, setScrubbing] = useState(null);
   const [liveDuration, setLiveDuration] = useState(0);
   const [decoded, setDecoded] = useState({});
+  const [leaving, setLeaving] = useState(null);
 
   const current = tracks.find(t => t.id === currentId) || null;
-  const duration = liveDuration || current?.duration || 0;
-  const progress = duration ? Math.min(1, time / duration) : 0;
+  const duration = liveDuration || current?.duration || decoded[current?.src]?.duration || 0;
+  const progress = scrubbing ?? (duration ? Math.min(1, time / duration) : 0);
+  const shownTime = scrubbing == null ? time : scrubbing * duration;
 
   useEffect(() => {
     document.body.classList.toggle("player-open", Boolean(current));
     return () => document.body.classList.remove("player-open");
   }, [current]);
+
+  useEffect(() => () => stopScrub.current?.(), []);
+
+  useEffect(() => {
+    if (!leaving) return undefined;
+    const timer = window.setTimeout(() => setLeaving(null), 320);
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
 
   useEffect(() => {
     const panel = panelRef.current;
@@ -130,84 +141,126 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
     };
   }, [tracks]);
 
-  function ensure(track) {
+  function toggle(track) {
     const audio = audioRef.current;
-    if (loadedId.current !== track.id) {
+    if (loadedId.current === track.id) {
+      if (!audio.paused) {
+        audio.pause();
+        return;
+      }
+      if (audio.ended || (audio.duration && audio.currentTime >= audio.duration - 0.05)) audio.currentTime = 0;
+    } else {
+      stopScrub.current?.();
+      pendingSeek.current = null;
+      setScrubbing(null);
+      setLeaving(null);
       audio.src = track.src;
       loadedId.current = track.id;
       setCurrentId(track.id);
+      setTime(0);
       setLiveDuration(track.duration || 0);
     }
-    return audio;
+    audio.play().catch(() => {});
   }
 
-  function toggle(track) {
-    const audio = audioRef.current;
-    if (loadedId.current === track.id && !audio.paused) {
-      audio.pause();
+  function seek(ratio) {
+    const el = audioRef.current;
+    const wanted = Math.min(1, Math.max(0, ratio));
+    if (el.readyState < 1 || !Number.isFinite(el.duration) || el.duration <= 0) {
+      pendingSeek.current = wanted;
+      setTime(wanted * duration);
       return;
     }
-    const el = ensure(track);
-    if (el.ended || (el.duration && el.currentTime >= el.duration - 0.05)) el.currentTime = 0;
-    el.play().catch(() => {});
+    const next = wanted * el.duration;
+    el.currentTime = next;
+    setTime(next);
   }
 
-  function seek(track, ratio) {
-    const el = ensure(track);
-    seekRatio.current = ratio;
-    const apply = () => {
-      const wanted = seekRatio.current;
-      if (wanted == null) return;
-      const dur = Number.isFinite(el.duration) && el.duration > 0
-        ? el.duration
-        : (track.duration || decoded[track.src]?.duration || 0);
-      if (!dur) return;
-      const next = Math.min(dur, Math.max(0, wanted * dur));
-      if (Math.abs(el.currentTime - next) > 0.03) el.currentTime = next;
-      setTime(next);
-      if (Number.isFinite(el.duration) && el.duration > 0) setLiveDuration(el.duration);
+  function startScrub(event) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    stopScrub.current?.();
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    if (!width) return;
+    const id = event.pointerId;
+    const ratioAt = (e) => Math.min(1, Math.max(0, (e.clientX - left) / width));
+    let ratio = ratioAt(event);
+
+    const move = (e) => {
+      if (e.pointerId !== id) return;
+      ratio = ratioAt(e);
+      setScrubbing(ratio);
     };
-    if (el.readyState >= 1) apply();
-    else if (!awaitingMeta.current) {
-      awaitingMeta.current = true;
-      el.addEventListener("loadedmetadata", () => {
-        awaitingMeta.current = false;
-        apply();
-      }, { once: true });
+    const end = (e) => {
+      if (e.pointerId !== id) return;
+      if (e.type === "pointerup") ratio = ratioAt(e);
+      cleanup();
+      seek(ratio);
+      setScrubbing(null);
+    };
+    const cleanup = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      stopScrub.current = null;
+    };
+
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    stopScrub.current = cleanup;
+    setScrubbing(ratio);
+    seek(ratio);
+  }
+
+  const scrubHandlers = {
+    onPointerDown: startScrub,
+    onKeyDown: (event) => {
+      const step = duration ? 5 / duration : 0.05;
+      const moves = {
+        ArrowRight: progress + step,
+        ArrowUp: progress + step,
+        ArrowLeft: progress - step,
+        ArrowDown: progress - step,
+        Home: 0,
+        End: 1,
+      };
+      if (!(event.key in moves)) return;
+      event.preventDefault();
+      seek(moves[event.key]);
+    },
+  };
+
+  function onLoadedMetadata(event) {
+    const el = event.currentTarget;
+    if (Number.isFinite(el.duration)) setLiveDuration(el.duration);
+    if (pendingSeek.current != null && Number.isFinite(el.duration)) {
+      el.currentTime = pendingSeek.current * el.duration;
+      setTime(el.currentTime);
+      pendingSeek.current = null;
     }
-    if (el.paused) el.play().catch(() => {});
-  }
-
-  function scrub(track, event) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (!rect.width) return;
-    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    seek(track, ratio);
-  }
-
-  function scrubHandlers(track) {
-    return {
-      onPointerDown: (event) => {
-        event.currentTarget.setPointerCapture(event.pointerId);
-        scrub(track, event);
-      },
-      onPointerMove: (event) => {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) scrub(track, event);
-      },
-    };
   }
 
   function stop() {
+    if (!current) return;
     const audio = audioRef.current;
+    setLeaving({ track: current, time: shownTime, duration, progress, playing });
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
     loadedId.current = null;
+    stopScrub.current?.();
+    pendingSeek.current = null;
+    setScrubbing(null);
     setCurrentId(null);
     setPlaying(false);
     setTime(0);
     setLiveDuration(0);
   }
+
+  const bar = current
+    ? { track: current, time: shownTime, duration, progress, playing }
+    : leaving;
 
   if (!tracks.length) {
     return (
@@ -231,13 +284,13 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
             {group.tracks.map((track) => {
               const active = track.id === currentId;
               const total = active && duration ? duration : (decoded[track.src]?.duration || track.duration || 0);
-              const amount = active ? progress : 0;
               const { title, tags, bpm } = trackMeta(track.name);
               const motif = motifOf(track.id);
               return (
                 <div
                   className={active && playing ? "sample-row is-playing" : active ? "sample-row is-active" : "sample-row"}
                   key={track.id}
+                  onClick={() => toggle(track)}
                   style={{
                     "--glow-h": motif.hue,
                     "--glow-b": motif.alt,
@@ -250,7 +303,6 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
                     type="button"
                     className="sample-play"
                     aria-label={`${active && playing ? "Pause" : "Play"} ${track.name}`}
-                    onClick={() => toggle(track)}
                   >
                     {active && playing ? <PauseIcon /> : <PlayIcon />}
                   </button>
@@ -258,23 +310,7 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
                     <div className="sample-name" title={track.name}>{title}</div>
                     {tags.length > 0 && <div className="sample-tags">{tags.join(" · ")}</div>}
                   </div>
-                  <div className="sample-time">{active ? fmtTime(time) : fmtTime(total)}</div>
-                  <div
-                    className="sample-seek"
-                    role="slider"
-                    tabIndex={0}
-                    aria-label={`Seek ${track.name}`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(amount * 100)}
-                    {...scrubHandlers(track)}
-                    onKeyDown={(e) => {
-                      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-                      e.preventDefault();
-                      const next = Math.min(1, Math.max(0, amount + (e.key === "ArrowRight" ? 0.05 : -0.05)));
-                      seek(track, next);
-                    }}
-                  />
+                  <div className="sample-time">{active ? fmtTime(shownTime) : fmtTime(total)}</div>
                 </div>
               );
             })}
@@ -286,44 +322,47 @@ export default function SamplePlayer({ groups = [], empty = "Drop audio files in
         ref={audioRef}
         preload="metadata"
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-        onLoadedMetadata={(e) => setLiveDuration(e.currentTarget.duration)}
+        onLoadedMetadata={onLoadedMetadata}
+        onDurationChange={onLoadedMetadata}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
       />
 
-      {current && createPortal(
-        <div className="now-bar" role="region" aria-label="now playing">
+      {bar && createPortal(
+        <div
+          className={current ? "now-bar" : "now-bar is-leaving"}
+          role="region"
+          aria-label="now playing"
+          inert={!current}
+        >
           <button
             type="button"
             className="sample-play"
-            aria-label={playing ? "Pause" : "Play"}
-            onClick={() => toggle(current)}
+            aria-label={bar.playing ? "Pause" : "Play"}
+            onClick={() => current && toggle(current)}
           >
-            {playing ? <PauseIcon /> : <PlayIcon />}
+            {bar.playing ? <PauseIcon /> : <PlayIcon />}
           </button>
           <div className="now-main">
-            <div className="now-name" title={current.name}>{trackMeta(current.name).title}</div>
+            <div className="now-name" title={bar.track.name}>{trackMeta(bar.track.name).title}</div>
             <div
-              className="now-track"
+              className={scrubbing == null ? "now-track" : "now-track is-scrubbing"}
               role="slider"
               tabIndex={0}
-              aria-label={`Seek ${current.name}`}
+              aria-label={`Seek ${bar.track.name}`}
               aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(progress * 100)}
-              {...scrubHandlers(current)}
-              onKeyDown={(e) => {
-                if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-                e.preventDefault();
-                const next = Math.min(1, Math.max(0, progress + (e.key === "ArrowRight" ? 0.05 : -0.05)));
-                seek(current, next);
-              }}
+              aria-valuemax={Math.round(bar.duration)}
+              aria-valuenow={Math.round(bar.time)}
+              aria-valuetext={`${fmtTime(bar.time)} of ${fmtTime(bar.duration)}`}
+              style={{ "--progress": `${bar.progress * 100}%` }}
+              {...scrubHandlers}
             >
-              <div className="now-fill" style={{ width: `${progress * 100}%` }} />
+              <div className="now-fill" />
+              <div className="now-thumb" />
             </div>
           </div>
-          <div className="now-time">{fmtTime(time)}</div>
+          <div className="now-time">{fmtTime(bar.time)} / {fmtTime(bar.duration)}</div>
           <button type="button" className="now-close" aria-label="Stop" onClick={stop}>×</button>
         </div>,
         document.body
